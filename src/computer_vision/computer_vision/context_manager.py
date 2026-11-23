@@ -19,8 +19,17 @@ class ContextManager(Node):
             self.process_detections,
             10
         )
+        
+        # FUTURE LANDMARK COORDINATE INTEGRATION
+        #self.landmark_sub = self.create_subscription(
+        #    String,
+        #    '/landmark_coordinates',
+        #    self.landmark_callback,
+        #    10
+        #)
+        #self.landmarks = []
 
-        # Recieve orientation and position from odom
+        # Create TF2 buffer and listener
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(
             self.tf_buffer,
@@ -31,7 +40,7 @@ class ContextManager(Node):
         self.robot_pose = None
 
         # Updates position every 0.1 sec
-        self.pose_time = self.create_time(
+        self.pose_time = self.create_timer(
             0.1,
             self.update_robot_pose
         )
@@ -65,6 +74,7 @@ class ContextManager(Node):
         detections = json.loads(msg.data)
 
         context = {
+            #context["landmarks"] = self.landmarks
             "robot_pose":self.robot_pose,
             "objects": [],
             "object_count": len(detections),
@@ -157,8 +167,22 @@ class ContextManager(Node):
                 "frame": "map"
             }
         except TransformException:
-            self.robot.pose = None
+            self.robot_pose = None
 
+    # FUTURE LANDMARK CALLBACK
+
+    #def landmark_callback(self, msg):
+        #try:
+            #data = json.loads(msg.data)
+    
+            #Expected landmark coordinates
+            #must already be in the map frame
+    
+            #self.landmarks = data["landmarks"]
+            #except (json.JSONDecodeError, KeyError, TypeError) as error:
+            #self.get_logger().warning(
+                #f"Invalid landmark data: {error}"
+                #        )
 
 
 def main(args=None):
@@ -174,3 +198,4 @@ def main(args=None):
 
 if __name__ == '__main__':
     main()
+    
