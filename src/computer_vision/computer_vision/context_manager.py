@@ -169,7 +169,7 @@ class ContextManager(Node):
         except TransformException:
             self.robot_pose = None
 
-    # FUTURE LANDMARK CALLBACK
+    # FUTURE LANDMARK CALLBACK for a json file of landmark list with positions in map coord frame
 
     #def landmark_callback(self, msg):
         #try:
