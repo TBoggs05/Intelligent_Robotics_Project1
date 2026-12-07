@@ -1,11 +1,11 @@
 import rclpy
-from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import String
 import json
 import math
 from rclpy.time import Time
 from tf2_ros import Buffer, TransformListener, TransformException
+import yaml
 
 
 class ContextManager(Node):
@@ -21,21 +21,33 @@ class ContextManager(Node):
             10
         )
 
-        # FUTURE LANDMARK COORDINATE INTEGRATION
-        #self.landmark_sub = self.create_subscription(
-        #    String,
-        #    '/landmark_coordinates',
-        #    self.landmark_callback,
-        #    10
-        #)
-        #self.landmarks = []
-
         # Create TF2 buffer and listener
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(
             self.tf_buffer,
             self
         )
+        
+        # Landmark coordinate context obtained from yaml file
+        self.declare_parameter('waypoints_file','')
+        waypoints_file = self.get_parameter('waypoints_file').value
+        self.landmarks = {}
+        self.landmark_frame = 'map'
+        
+        if waypoints_file:
+            try:
+                with open(waypoints_file, 'r')as file:
+                    data = yaml.safe_load(file) or {}
+                self.landmarks = data.get('locations', {})
+                self.landmark_frame = data.get('frame_id', 'map')
+                
+                self.get_logger().info(
+                    f"Loaded {len(self.landmarks)}"
+                )
+            except(OSError, yaml.YAMLError, AttributeError) as error:
+                self.get_logger().warning(
+                    f"Unable to load: {error}"
+                )
 
         # Stores robot position on map
         self.robot_pose = None
@@ -75,8 +87,9 @@ class ContextManager(Node):
         detections = json.loads(msg.data)
 
         context = {
-            #context["landmarks"] = self.landmarks
-            "robot_pose":self.robot_pose,
+            "robot_pose": self.robot_pose,
+            "landmarks": self.landmarks,
+            "landmark_frame": self.landmark_frame,
             "objects": [],
             "object_count": len(detections),
             "summary": ""
@@ -170,33 +183,15 @@ class ContextManager(Node):
         except TransformException:
             self.robot_pose = None
 
-    # FUTURE LANDMARK CALLBACK for a json file of landmark list with positions in map coord frame
-
-    #def landmark_callback(self, msg):
-        #try:
-            #data = json.loads(msg.data)
-
-            #Expected landmark coordinates
-            #must already be in the map frame
-
-            #self.landmarks = data["landmarks"]
-            #except (json.JSONDecodeError, KeyError, TypeError) as error:
-            #self.get_logger().warning(
-                #f"Invalid landmark data: {error}"
-                #        )
-
-
 def main(args=None):
     rclpy.init(args=args)
     node = ContextManager()
 
     try:
         rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
     finally:
         node.destroy_node()
-        rclpy.try_shutdown()
+        rclpy.shutdown()
 
 
 if __name__ == '__main__':
