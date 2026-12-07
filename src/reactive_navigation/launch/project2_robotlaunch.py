@@ -76,6 +76,9 @@ def generate_launch_description():
             'undock_on_start', default_value='false', choices=['true', 'false'],
             description='Request undocking before robot control starts'),
         DeclareLaunchArgument(
+            'exit_on_collision', default_value='false', choices=['true', 'false'],
+            description='Exit the robot brain after bumper contact'),
+        DeclareLaunchArgument(
             'dds_udp_only', default_value='true', choices=['true', 'false'],
             description='Disable Fast DDS shared memory for local lifecycle service traffic'),
     ]
@@ -150,6 +153,7 @@ def generate_launch_description():
         parameters=[{
             'use_sim_time': False,
             'undock_on_start': LaunchConfiguration('undock_on_start'),
+            'exit_on_collision': LaunchConfiguration('exit_on_collision'),
             'autonomous_enabled': LaunchConfiguration('reactive'),
             'require_localization': ParameterValue(
                 NotEqualsSubstitution(LaunchConfiguration('map'), ''),

@@ -326,3 +326,76 @@ On close ruby3.2 stops unexpectedly error
 #Team - Trace Boggs, Luis Cardenas, Jackson Dunlap
 
 See architecture for setup (still needs to include mapping node)
+
+## Computer Vision and Navigation
+
+The repository root is the ROS workspace. Build it with ROS Jazzy sourced:
+
+```bash
+cd ~/cvmap_ws/Intelligent_Robotics_Project1
+colcon build --symlink-install
+source install/setup.bash
+```
+
+The detector also needs Ultralytics and PyTorch. The following CPU-only setup
+was tested on x86-64; select compatible PyTorch wheels for other platforms or
+GPUs. NumPy must stay below 2 for the Jazzy OpenCV bridge used here:
+
+```bash
+python3 -m venv --system-site-packages .venv
+.venv/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0' 'torchvision==0.29.2'
+.venv/bin/python -m pip install 'numpy<2' 'ultralytics==8.4.230'
+```
+
+In each terminal that starts the detector, source Jazzy and the workspace,
+then make the virtual environment packages visible to ROS executables:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd ~/cvmap_ws/Intelligent_Robotics_Project1
+source install/setup.bash
+source .venv/bin/activate
+export PYTHONPATH="$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])'):$PYTHONPATH"
+```
+
+Configure the robot network as described above before launching. The combined
+physical-robot launch defaults to reactive exploration and SLAM:
+
+```bash
+ros2 launch computer_vision cvmap_robot.launch.py
+```
+
+To use a saved map and Nav2 instead, stop mapping first and launch:
+
+```bash
+ros2 launch computer_vision cvmap_robot.launch.py map:=$HOME/cvmap_ws/Intelligent_Robotics_Project1/my_map.yaml
+```
+
+Initialize the pose in RViz, then use the existing `tour_guide_node` commands
+in a second terminal as described above. SLAM mapping and saved-map localization
+are intentionally separate modes; the waypoint tool is a short-lived command,
+not a persistent node. Standalone options remain available:
+
+```bash
+ros2 launch reactive_navigation project2_robotlaunch.py
+ros2 launch computer_vision vision.launch.py
+ros2 run computer_vision object_detection
+ros2 run computer_vision context_manager
+```
+
+The detector defaults to `/oakd/rgb/preview/image_raw` and the installed
+`yolov8s.pt`. Override them with `camera_topic:=...` and `model_path:=...`
+on either vision launch. It publishes images on `/yolo/visualization` and
+JSON detections on `/robot_visual_context`; the context manager publishes JSON
+on `/interpreted_context`. These topics do not command navigation. The context
+contains the latest robot `map` to `base_link` pose when TF is available,
+otherwise `robot_pose` is null. Object locations are image pixels, not
+map-frame coordinates; no depth projection or image/TF timestamp synchronization
+is performed. Left/center/right assumes a 250-pixel image width.
+
+The navigation default stops and recovers after bumper contact. Set
+`exit_on_collision:=true` on either navigation launch or the combined launch
+to select the CV branch's stop-and-exit behavior. Avoid running multiple robot
+or detector launches simultaneously, as they would duplicate nodes or commands.
+The legacy `setup_robot.sh` from the CV branch contains machine-specific paths;
+use the commands above instead.

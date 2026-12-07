@@ -119,6 +119,23 @@ def test_robot_brain_priority_hierarchy():
         brain.destroy_node()
 
 
+def test_robot_brain_can_exit_on_bumper():
+    brain = RobotBrain()
+    brain.undock_finished = True
+    brain.exit_on_collision = True
+    commands = []
+    brain.publish_twist = commands.append
+    try:
+        bump_msg = Bool()
+        bump_msg.data = True
+        brain.collision_callback(bump_msg)
+        brain.update()
+        assert brain.halt_requested
+        assert commands[-1] == Twist()
+    finally:
+        brain.destroy_node()
+
+
 def test_robot_brain_bumper_recovery():
     """Stop during bumper contact, turn after clearance, then resume driving."""
     brain = RobotBrain()

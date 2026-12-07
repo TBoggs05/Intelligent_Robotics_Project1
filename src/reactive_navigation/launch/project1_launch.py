@@ -59,6 +59,9 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'undock_on_start', default_value='false', choices=['true', 'false'],
             description='Request undocking before robot control starts'),
+        DeclareLaunchArgument(
+            'exit_on_collision', default_value='false', choices=['true', 'false'],
+            description='Exit the robot brain after bumper contact'),
     ]
 
     # Ensure Gazebo can locate our custom worlds
@@ -162,6 +165,7 @@ def generate_launch_description():
         parameters=[{
             'use_sim_time': True,
             'undock_on_start': LaunchConfiguration('undock_on_start'),
+            'exit_on_collision': LaunchConfiguration('exit_on_collision'),
         }],
         on_exit=Shutdown(reason='robot_brain exited'),
     )

@@ -46,6 +46,7 @@ class RobotBrain(Node):
         self.collision_recovery_active = False
         self.collision_recovery_last_yaw = None
         self.collision_recovery_progress = 0.0
+        self.halt_requested = False
 
         # Odometry orientation tracking for turn integration
         self.last_odom_yaw = None
@@ -103,6 +104,8 @@ class RobotBrain(Node):
         self.navigation_timeout_sec = float(
             self.get_parameter('navigation_timeout_sec').value
         )
+        self.declare_parameter('exit_on_collision', False)
+        self.exit_on_collision = bool(self.get_parameter('exit_on_collision').value)
         self.declare_parameter('autonomous_enabled', True)
         self.autonomous_enabled = bool(
             self.get_parameter('autonomous_enabled').value
@@ -510,6 +513,8 @@ class RobotBrain(Node):
         if collision_cmd is not None:
             self.publish_state()
             self.publish_twist(collision_cmd)
+            if self.exit_on_collision:
+                self.halt_requested = True
             return
 
         # --- PRIORITY 2: Human Teleoperation ---
@@ -775,9 +780,11 @@ def main(args=None):
     node = RobotBrain()
 
     try:
-        while rclpy.ok():
+        while rclpy.ok() and not node.halt_requested:
             node.update()
             rclpy.spin_once(node, timeout_sec=0.05)
+        if node.halt_requested:
+            node.publish_twist(Twist())
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     except Exception:
