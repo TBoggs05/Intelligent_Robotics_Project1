@@ -106,7 +106,7 @@ class RobotBrain(Node):
         )
         self.declare_parameter('exit_on_collision', False)
         self.exit_on_collision = bool(self.get_parameter('exit_on_collision').value)
-        self.declare_parameter('autonomous_enabled', True)
+        self.declare_parameter('autonomous_enabled', False)
         self.autonomous_enabled = bool(
             self.get_parameter('autonomous_enabled').value
         )
@@ -185,7 +185,7 @@ class RobotBrain(Node):
         )
         self.navigation_twist_sub = self.create_subscription(
             TwistStamped,
-            '/cmd_vel_nav',
+            '/cmd_vel_nav_filtered',
             self.navigation_twist_callback,
             10,
         )
@@ -258,7 +258,7 @@ class RobotBrain(Node):
                 'Collision detected; stopping the robot.'
             )
             # Arm collision recovery sequence once bumper contact clears
-            if self.undock_finished:
+            if self.undock_finished and (self.autonomous_enabled or self.navigation_active):
                 self.collision_recovery_pending = True
                 self.collision_recovery_active = False
                 self.collision_recovery_progress = 0.0
@@ -533,6 +533,14 @@ class RobotBrain(Node):
             self.publish_twist(Twist())
             return
 
+        if not self.autonomous_enabled and not self.navigation_active:
+            self.collision_recovery_pending = False
+            self.collision_recovery_active = False
+            self.state = State.IDLE
+            self.publish_state()
+            self.publish_twist(Twist())
+            return
+
         # --- COLLISION RECOVERY: Post-Collision Turn ---
         # If bumper contact has cleared and human has not taken control,
         # execute automatic turn away before resuming forward motion.
@@ -566,12 +574,6 @@ class RobotBrain(Node):
             return
 
         # --- BASAL REACTIVE DRIVE ---
-        if not self.autonomous_enabled:
-            self.state = State.DRIVE_FORWARD
-            self.publish_state()
-            self.publish_twist(Twist())
-            return
-
         # Lowest priority reactive behavior: drive forward at 0.25 m/s.
         self.state = State.DRIVE_FORWARD
         self.publish_state()

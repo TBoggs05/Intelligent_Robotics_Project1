@@ -37,6 +37,68 @@ def test_state_enum_priority_order():
     assert State.DRIVE_FORWARD.value == 6
     assert State.NAVIGATING.value == 7
     assert State.WAITING_FOR_LOCALIZATION.value == 8
+    assert State.IDLE.value == 9
+
+
+def test_idle_suppresses_unsolicited_reactive_motion():
+    brain = RobotBrain()
+    brain.undock_finished = True
+    assert brain.autonomous_enabled is False
+    commands = []
+    brain.publish_twist = commands.append
+    try:
+        brain.random_turn_active = True
+        brain.random_turn_cmd.angular.z = 0.6
+        brain.obstacle_behavior_state = State.AVOID_ASYMMETRIC
+        brain.obstacle_twist = Twist()
+        brain.obstacle_twist.angular.z = 0.8
+        brain.obstacle_twist_stamp = brain.get_clock().now()
+        brain.obstacle_state_stamp = brain.get_clock().now()
+        brain.collision_recovery_pending = True
+        brain.update()
+        assert brain.state == State.IDLE
+        assert commands[-1] == Twist()
+        assert not brain.collision_recovery_pending
+
+        key = TwistStamped()
+        key.twist.linear.x = 0.2
+        brain.keyboard_callback(key)
+        brain.update()
+        assert brain.state == State.HUMAN_CONTROLLING
+        assert commands[-1].linear.x == 0.2
+
+        brain.keyboard_input = None
+        brain.obstacle_behavior_state = None
+        brain.navigation_active = True
+        brain.navigation_twist = Twist()
+        brain.navigation_twist.linear.x = 0.15
+        brain.navigation_twist_stamp = brain.get_clock().now()
+        brain.update()
+        assert brain.state == State.NAVIGATING
+        assert commands[-1].linear.x == 0.15
+    finally:
+        brain.destroy_node()
+
+
+def test_localization_ready_does_not_start_roaming():
+    brain = RobotBrain()
+    brain.undock_finished = True
+    brain.require_localization = True
+    brain.localization_ready = lambda: False
+    commands = []
+    brain.publish_twist = commands.append
+    try:
+        brain.random_turn_active = True
+        brain.random_turn_cmd.angular.z = 0.6
+        brain.update()
+        assert brain.state == State.WAITING_FOR_LOCALIZATION
+        assert commands[-1] == Twist()
+        brain.localization_ready = lambda: True
+        brain.update()
+        assert brain.state == State.IDLE
+        assert commands[-1] == Twist()
+    finally:
+        brain.destroy_node()
 
 
 def test_collision_detection_bump_only():
@@ -70,6 +132,7 @@ def test_robot_brain_priority_hierarchy():
     """Verify RobotBrain arbitrates commands according to priority 1-6."""
     brain = RobotBrain()
     brain.undock_finished = True
+    brain.autonomous_enabled = True
     try:
         # Default: Drive Forward (Priority 6)
         brain.collision_detected = False
@@ -140,6 +203,7 @@ def test_robot_brain_bumper_recovery():
     """Stop during bumper contact, turn after clearance, then resume driving."""
     brain = RobotBrain()
     brain.undock_finished = True
+    brain.autonomous_enabled = True
     commands = []
     brain.publish_twist = commands.append
     try:
@@ -189,6 +253,7 @@ def test_nav2_goal_uses_nav_command_and_suppresses_roaming():
     """Follow the active Nav2 velocity instead of the random roam command."""
     brain = RobotBrain()
     brain.undock_finished = True
+    assert brain.navigation_twist_sub.topic_name == '/cmd_vel_nav_filtered'
     commands = []
     brain.publish_twist = commands.append
     try:

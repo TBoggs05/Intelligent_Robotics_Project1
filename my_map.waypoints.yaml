@@ -1,15 +1,19 @@
 frame_id: map
 locations:
-  center:
-    x: 2.1749231486855667
-    y: -5.9880496854236505
-    yaw: 0.10874488490356381
-  door:
-    x: 4.026716137477607
-    y: -16.09574662361572
-    yaw: -0.14069665083117744
-  jackson:
-    x: -0.020764590692664897
-    y: 0.09495893565561447
-    yaw: 0.5832024805774457
-map: /home/dunl0028/project1_ws/my_map.yaml
+  Bathroom:
+    x: 4.435069065215389
+    y: -3.3705122103623957
+    yaw: 3.0704061928834916
+  ConocoPhilips_Student_Lounge:
+    x: 1.8704229252442737
+    y: -4.675715730247021
+    yaw: 1.736435523944889
+  Dr_Hougens_office:
+    x: 3.0314587849665
+    y: -13.168891103097561
+    yaw: 1.6427863517815209
+  Youngblood_Energy_Library:
+    x: -0.2699557685286659
+    y: -0.13145179362967685
+    yaw: 1.9041441849262981
+map: /home/dunl0028/cvmap_ws/Intelligent_Robotics_Project1/my_map.yaml

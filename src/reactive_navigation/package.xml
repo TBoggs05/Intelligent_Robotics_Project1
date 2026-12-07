@@ -3,7 +3,7 @@
 <package format="3">
   <name>reactive_navigation</name>
   <version>0.0.0</version>
-  <description>Project 1: Simulated Mobile Robot Navigation</description>
+  <description>Physical robot navigation and interactive tour guide</description>
   <maintainer email="luis.f.cardenas-1@ou.edu">card0181</maintainer>
   <license>Apache-2.0</license>
 
@@ -16,13 +16,10 @@
   <depend>nav_msgs</depend>
   <depend>nav2_msgs</depend>
   <depend>tf2_ros</depend>
-  <depend>ros_gz_interfaces</depend>
-  <depend>ros_gz_bridge</depend>
 
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
-  <exec_depend>turtlebot4_gz_bringup</exec_depend>
   <exec_depend>turtlebot4_navigation</exec_depend>
   <exec_depend>turtlebot4_viz</exec_depend>
   <exec_depend>nav2_bringup</exec_depend>
@@ -38,7 +35,6 @@
   <test_depend>python3-pytest</test_depend>
 
   <export>
-    <gazebo_ros gazebo_media_path="${prefix}/worlds"/>
     <build_type>ament_python</build_type>
   </export>
 </package>

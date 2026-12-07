@@ -15,14 +15,13 @@ setup(
         ('share/' + package_name, ['package.xml']),
         # opens non python files on launch
         (os.path.join('share', package_name, 'launch'), glob('launch/*.py')),
-        (os.path.join('share', package_name, 'worlds'), glob('worlds/*')),
         (os.path.join('share', package_name, 'config'), glob('config/*.yaml')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='card0181',
     maintainer_email='luis.f.cardenas-1@ou.edu',
-    description='Project 1: Simulated Mobile Robot Navigation',
+    description='Physical robot navigation and interactive tour guide',
     license='Apache-2.0',
     extras_require={
         'test': [
@@ -37,8 +36,9 @@ setup(
             'obstacle_detection = reactive_navigation.obstacle_detection_node:main',
             'obstacle_detection_node = reactive_navigation.obstacle_detection_node:main',
             'collision_detection = reactive_navigation.collision_detection:main',
-            'scan_frame_relay = reactive_navigation.scan_frame_relay:main',
             'tour_guide_node = reactive_navigation.tour_guide_node:main',
+            'tour_coordinator = reactive_navigation.tour_coordinator:main',
+            'tour_terminal = reactive_navigation.tour_terminal:main',
         ],
     },
 )

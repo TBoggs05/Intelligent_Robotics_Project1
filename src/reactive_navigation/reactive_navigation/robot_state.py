@@ -10,3 +10,4 @@ class State(Enum):
     DRIVE_FORWARD = 6
     NAVIGATING = 7
     WAITING_FOR_LOCALIZATION = 8
+    IDLE = 9
