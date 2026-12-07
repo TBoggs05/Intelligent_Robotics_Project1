@@ -42,7 +42,7 @@ class ContextManager(Node):
                 self.landmark_frame = data.get('frame_id', 'map')
                 
                 self.get_logger().info(
-                    f"Loaded {len(self.landmarks)}"
+                    f"Loaded {len(self.landmarks)} landmarks"
                 )
             except(OSError, yaml.YAMLError, AttributeError) as error:
                 self.get_logger().warning(
