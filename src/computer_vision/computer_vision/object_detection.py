@@ -14,11 +14,18 @@ from std_msgs.msg import String
 import numpy as np
 from cv_bridge import CvBridge
 from ultralytics import YOLO
-
+import torch
+import time
+#Debugging low inference speed by fixing resources
+torch.set_num_threads(2)
+torch.set_num_interop_threads(1)
 
 class ObjectDetection(Node):
     def __init__(self):
         super().__init__('yolo_detector_viz')
+
+        self.last_inference_time = 0.0
+        self.inference_period = 1  # Maximum of 2 inferences/sec
 
         # Convert ROS Image messages into OpenCV images.
         self.bridge = CvBridge()
@@ -55,6 +62,13 @@ class ObjectDetection(Node):
         self.get_logger().info('YOLO detector with visualization and detections started')
 
     def process_image(self, msg):
+        current_time = time.monotonic()
+
+        if current_time - self.last_inference_time < self.inference_period:
+            return
+
+        self.last_inference_time = current_time
+
         # Convert incoming ROS image to OpenCV BGR frame.
         cv_image = self.bridge.imgmsg_to_cv2(msg, 'bgr8')
 

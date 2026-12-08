@@ -26,9 +26,21 @@ tar --zstd -xf ollama-linux-amd64.tar.zst -C ~/ollama
 	ollama serve
 5) Run llama3.2 model (second terminal)
 	ollama pull llama3.2:3b
-	ollama run llama3.2
 
 RUN INDEPENDENT (third terminal)
 5) python main.py 
 RUN AS ROS NODE (terminal after robot-setup.sh, sourcing install and venv)
-python -m nlp_pckg.main
+python -m nlp_pckg.main 
+(run above from src/nlp_pckg)
+
+
+NOTE (TEST, NOT VALIDATED.):
+Besides the ollama installation, the dependencies might be installed using setup_rag_libraries.sh, and the launch file should take care of startup
+Using launch file:
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch nlp_pckg rag.launch.py \
+    venv:="$HOME/MP_ws/src/nlp_pckg/.venv"
+
+
+If you wish to add more general context, update the context/general_context.txt file, run build_index.py, then re-launch the package

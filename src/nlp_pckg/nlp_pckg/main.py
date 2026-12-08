@@ -98,14 +98,15 @@ def main(args=None):
                     general_context,
                     conversation_history
                 )
-
+               #generate_response(prompt) #debugging with streaming
+                print(local_context)
                 answer = generate_response(prompt)
-                print(answer)
+                #print(answer) #now printed in interface
 
                 conversation_history.append({
                     "question": question,
                     "answer": answer,
-                })
+                 })
 
                 conversation_history = conversation_history[-5:]
 
