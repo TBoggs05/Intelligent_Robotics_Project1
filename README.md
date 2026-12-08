@@ -179,16 +179,6 @@ Run `pjcancel` before taking manual control during a goal, otherwise Nav2 resume
 When finished, Ctrl-C the launch and return the robot to its dock.
 
 ## 3. Running Computer Vision
-<<<<<<< HEAD
-=======
-use `bash setup_robot.sh [robot-name]` from any
-directory to open four tabs for robot SSH, project build, computer vision, and
-the image viewer. The launcher expects the external `robot-setup.sh` utility
-and the one-time `.venv` setup below. After the build completes, press Enter in
-the computer-vision and image-viewer tabs. Start `pjmap` separately for
-standalone vision. The viewer displays `/yolo/visualization` once selected in
-`rqt_image_view`.
->>>>>>> 4ef52a5a882ce3e2705bd93e0374300e328cdd41
 
 In any terminal running the YOLO detector, run `robot-setup.sh` and expose `.venv` to ROS:
 
