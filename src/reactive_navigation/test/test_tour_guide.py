@@ -1,6 +1,7 @@
 """Tests for map-specific named waypoints and navigation goals."""
 
 from concurrent.futures import Future
+from inspect import signature
 import json
 import math
 import subprocess
@@ -318,7 +319,7 @@ def test_tour_rejects_busy_missing_localization_and_unknown(coordinator):
     assert not node.tour_active
     node.current_position.side_effect = None
     issue(node, 'give tour')
-    issue(node, 'go Other Place')
+    issue(node, 'continue tour')
     assert 'already active' in node.error
     assert node.navigator.send_goal_async.call_count == 1
     finish_goal(node, GoalStatus.STATUS_ABORTED)
@@ -361,14 +362,96 @@ def test_direct_visit_preserves_active_tour(coordinator):
     assert node.destination in remaining
 
 
+def test_mid_tour_detour_preserves_interrupted_stop(coordinator):
+    node = coordinator
+    issue(node, 'give tour')
+    interrupted = node.destination
+    remaining = list(node.remaining)
+    handle = Mock()
+    handle.accepted = True
+    handle.get_result_async.return_value = Future()
+    cancel_future = Future()
+    handle.cancel_goal_async.return_value = cancel_future
+    goal = Future()
+    goal.set_result(handle)
+    node.goal_response(goal)
+    node.external_navigation_active = True
+    issue(node, 'go nowhere')
+    assert 'Unknown' in node.error
+    handle.cancel_goal_async.assert_not_called()
+    issue(node, json.dumps({'command': 'go Other Place', 'request_id': 'detour'}))
+    handle.cancel_goal_async.assert_called_once()
+    assert node.destination == interrupted
+    cancel_future.set_result(SimpleNamespace(goals_canceling=[object()]))
+    finish_goal(node, GoalStatus.STATUS_CANCELED)
+    assert node.destination == 'Other Place'
+    assert node.active_request_id == 'detour'
+    assert node.remaining == remaining
+    assert node.tour_active and not node.visited
+    assert node.navigator.send_goal_async.call_count == 2
+    finish_goal(node)
+    node.external_navigation_active = False
+    assert node.remaining == remaining
+    issue(node, 'continue tour')
+    assert node.destination == interrupted
+
+
+def test_detour_before_goal_acceptance_and_user_cancel(coordinator):
+    node = coordinator
+    issue(node, 'give tour')
+    issue(node, 'go Other Place')
+    handle = Mock()
+    handle.accepted = True
+    handle.get_result_async.return_value = Future()
+    handle.cancel_goal_async.return_value = Future()
+    goal = Future()
+    goal.set_result(handle)
+    node.goal_response(goal)
+    handle.cancel_goal_async.assert_called_once()
+    issue(node, 'cancel')
+    finish_goal(node, GoalStatus.STATUS_CANCELED)
+    assert node.navigator.send_goal_async.call_count == 1
+    assert node.tour_active and len(node.remaining) == 4
+
+
+def test_rejected_detour_cancel_does_not_send_goal(coordinator):
+    node = coordinator
+    issue(node, 'give tour')
+    node.goal_handle = Mock()
+    cancel_future = Future()
+    node.goal_handle.cancel_goal_async.return_value = cancel_future
+    issue(node, 'go Other Place')
+    cancel_future.set_result(SimpleNamespace(goals_canceling=[]))
+    assert 'Cancellation failed' in node.error
+    assert node.pending_detour is None
+    assert not node.cancel_requested
+    finish_goal(node, GoalStatus.STATUS_CANCELED)
+    assert node.navigator.send_goal_async.call_count == 1
+
+
+def test_detour_when_goal_finishes_before_cancel(coordinator):
+    node = coordinator
+    issue(node, 'give tour')
+    completed = node.destination
+    issue(node, 'go Other Place')
+    finish_goal(node)
+    assert completed in node.visited
+    assert completed not in node.remaining
+    assert node.destination == 'Other Place'
+    assert node.navigator.send_goal_async.call_count == 2
+
+
 def test_external_navigation_and_unavailable_server(coordinator):
     node = coordinator
+    assert list(signature(node.command).parameters) == ['message']
     status = GoalStatusArray()
     status.status_list = [GoalStatus(status=GoalStatus.STATUS_EXECUTING)]
     node.nav_status(status)
     issue(node, 'give tour')
     assert 'already active' in node.error
     assert not node.tour_active
+    issue(node, 'go Other Place')
+    assert 'already active' in node.error
     status.status_list = [GoalStatus(status=GoalStatus.STATUS_SUCCEEDED)]
     node.nav_status(status)
     node.navigator.server_is_ready.return_value = False

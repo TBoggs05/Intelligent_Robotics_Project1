@@ -10,11 +10,34 @@ pjws() {
   export ROS_SUPER_CLIENT=False
 }
 
-pjmap() {
+pjmap() (
   pjws || return
-  ros2 launch reactive_navigation project2_robotlaunch.py \
-    "map:=$CVMAP_WORKSPACE/my_map.yaml" reactive:=false "$@"
-}
+  export FASTDDS_BUILTIN_TRANSPORTS=UDPv4
+  if [[ ${1:-} == --no-nlp ]]; then
+    shift
+    ros2 launch reactive_navigation project2_robotlaunch.py \
+      "map:=$CVMAP_WORKSPACE/my_map.yaml" reactive:=false "$@"
+    return
+  fi
+  mkdir -p "$CVMAP_WORKSPACE/log" || return
+  set +m
+  local launch_pid chat_pid
+  trap 'if [[ -n ${chat_pid:-} ]]; then kill -TERM "$chat_pid" 2>/dev/null || :; wait "$chat_pid" 2>/dev/null || :; fi; if [[ -n ${launch_pid:-} ]]; then kill -TERM -- "-$launch_pid" 2>/dev/null || :; wait "$launch_pid" 2>/dev/null || :; fi' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  (
+    trap - EXIT INT TERM
+    exec setsid ros2 launch reactive_navigation project2_robotlaunch.py \
+      "map:=$CVMAP_WORKSPACE/my_map.yaml" reactive:=false "$@"
+  ) > "$CVMAP_WORKSPACE/log/pjmap_latest.log" 2>&1 &
+  launch_pid=$!
+  (
+    trap - EXIT INT TERM
+    exec ros2 run nlp_pckg nlp_node
+  ) <&0 &
+  chat_pid=$!
+  wait "$chat_pid"
+)
 
 pjwaypoint() {
   pjws || return

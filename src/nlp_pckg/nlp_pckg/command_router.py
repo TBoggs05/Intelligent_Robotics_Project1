@@ -2,6 +2,7 @@ from pathlib import Path
 from sentence_transformers import SentenceTransformer
 import numpy as np
 import json
+import re
 MODEL_NAME = "all-MiniLM-L6-v2"
 
 
@@ -52,6 +53,10 @@ class CommandRouter:
         })
         if(results[0]["score"] < 0.65):
                    results[0]["command"] = "maybe_question"
+        normalized_question = question.casefold().replace("'", "").replace("\u2019", "")
+        if re.search(r"\b(?:no|not|never|without|cannot|cant|dont|wont|"
+                     r"shouldnt|wouldnt|couldnt|isnt|arent)\b", normalized_question):
+            results[0]["command"] = "negated_request"
         return results
 if __name__ == "__main__":
     router = CommandRouter()
