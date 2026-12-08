@@ -69,6 +69,8 @@ class TourCoordinator(Node):
         self.error = None
         self.goal_handle = None
         self.cancel_requested = False
+        self.pending_detour = None
+        self._starting_detour = False
         self.request_id = None
         self.active_request_id = None
         self.external_navigation_active = False
@@ -155,6 +157,7 @@ class TourCoordinator(Node):
         self.request_id = request_id
         lower = text.casefold()
         if lower == 'cancel':
+            self.pending_detour = None
             if self.state != 'navigating':
                 self.error = 'No coordinator navigation is active.'
             else:
@@ -164,7 +167,32 @@ class TourCoordinator(Node):
                 self.error = None
             self.publish_status()
             return
-        if self.state == 'navigating' or self.external_navigation_active:
+        if self.state == 'navigating' and lower.startswith('go '):
+            try:
+                if self.cancel_requested and self.pending_detour is None:
+                    raise RuntimeError('Navigation is already being canceled.')
+                store = WaypointStore(self.map_path)
+                name = text[3:].strip()
+                if name.casefold().startswith('to '):
+                    name = name[3:].strip()
+                name = resolve_name(name, store.locations)
+                store.get(name)
+                self.pending_detour = (name, request_id)
+                if not self.cancel_requested:
+                    self.cancel_requested = True
+                    if self.goal_handle is not None:
+                        self.request_cancel()
+                if self.pending_detour is not None:
+                    self.error = None
+                self.publish_status()
+            except (OSError, ValueError, RuntimeError, yaml.YAMLError) as error:
+                self.error = str(error)
+                self.get_logger().warning(self.error)
+                self.publish_status()
+            return
+        if self.state == 'navigating' or (
+            self.external_navigation_active and not self._starting_detour
+        ):
             self.error = 'Navigation is already active; wait or cancel its owner.'
             self.publish_status()
             return
@@ -238,6 +266,8 @@ class TourCoordinator(Node):
         try:
             self.goal_handle.cancel_goal_async().add_done_callback(self.cancel_response)
         except Exception as error:
+            self.pending_detour = None
+            self.cancel_requested = False
             self.error = f'Cancellation failed: {error}'
             self.publish_status()
 
@@ -247,16 +277,37 @@ class TourCoordinator(Node):
             if not future.result().goals_canceling:
                 raise RuntimeError('Nav2 did not confirm cancellation.')
         except Exception as error:
+            self.pending_detour = None
+            self.cancel_requested = False
             self.error = f'Cancellation failed: {error}'
             self.publish_status()
+
+    def start_detour(self, detour):
+        name, request_id = detour
+        command = f'go {name}'
+        if request_id is not None:
+            command = json.dumps({'command': command, 'request_id': request_id})
+        self._starting_detour = True
+        try:
+            self.command(String(data=command))
+        finally:
+            self._starting_detour = False
 
     def goal_result(self, future):
         """Mark a stop visited only after Nav2 reports success."""
         self.request_id = self.active_request_id
         try:
             status = future.result().status
+            if status == GoalStatus.STATUS_CANCELED and self.pending_detour is not None:
+                detour = self.pending_detour
+                self.pending_detour = None
+                self.finish_failure(f'Navigation did not succeed (status {status}).')
+                self.start_detour(detour)
+                return
             if status != GoalStatus.STATUS_SUCCEEDED:
                 raise RuntimeError(f'Navigation did not succeed (status {status}).')
+            detour = self.pending_detour
+            self.pending_detour = None
             if self.tour_leg:
                 self.remaining.remove(self.destination)
                 self.visited.append(self.destination)
@@ -270,11 +321,14 @@ class TourCoordinator(Node):
             self.goal_handle = None
             self.error = None
             self.publish_status()
+            if detour is not None:
+                self.start_detour(detour)
         except Exception as error:
             self.finish_failure(str(error))
 
     def finish_failure(self, error):
         """Return to waiting after a rejected, canceled, or failed goal."""
+        self.pending_detour = None
         self.request_id = self.active_request_id
         self.state = 'idle'
         self.goal_handle = None

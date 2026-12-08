@@ -43,8 +43,23 @@
         "id": "start_tour",
         "examples": [
             "Give me a tour",
+            "start a tour",
+            "start the tour",
+            "can you start a tour",
             "Show me around the building",
             "I would like a guided tour"
+        ]
+    },
+    {
+        "id": "continue_tour",
+        "examples": [
+            "continue tour",
+            "lets continue",
+            "let's continue",
+            "continue the tour",
+            "hey let's continue the tour",
+            "resume tour",
+            "next stop"
         ]
     },
     {
@@ -119,6 +134,11 @@
         "You don't need to guide me",
         "I have no interest in visiting the lounge",
         "Don't start the tour",
+        "do not start a tour",
+        "don't start a tour",
+        "do not continue",
+        "don't continue",
+        "let's not continue",
         "I don't need help finding the restroom",
         "I am not interested in a guided tour",
         "Do not take me to the bathroom",

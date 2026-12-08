@@ -7,12 +7,30 @@ from nlp_pckg.llama_interface import generate_response
 from nlp_pckg.command_router import CommandRouter
 import json
 from pathlib import Path
+from threading import Event, Thread
+import uuid
 # ROS imports
 import rclpy
+from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from std_msgs.msg import String
 
 BASE_DIR = Path(__file__).resolve().parent
+TOUR_COMMANDS = {
+    "start_tour": "give tour",
+    "continue_tour": "continue tour",
+    "navigate_bathroom": "go Bathroom",
+    "navigate_library": "go Youngblood_Energy_Library",
+    "navigate_lounge": "go ConocoPhilips_Student_Lounge",
+    "navigate_hougen": "go Dr_Hougens_office",
+    "stop": "cancel",
+}
+DESTINATION_NAMES = {
+    "Bathroom": "Bathroom",
+    "Youngblood_Energy_Library": "Youngblood Energy Library",
+    "ConocoPhilips_Student_Lounge": "ConocoPhilips Student Lounge",
+    "Dr_Hougens_office": "Dr. Hougen's office",
+}
 
 class RAGNode(Node):
 
@@ -21,7 +39,7 @@ class RAGNode(Node):
         
         self.command_publisher = self.create_publisher(
             String,
-            "/robot_command",
+            "/tour/command",
             10
         )
 
@@ -31,14 +49,74 @@ class RAGNode(Node):
             self.context_callback,
             1, #only keep latest context message
         )
+        self.status_subscriber = self.create_subscription(
+            String,
+            "/tour/status",
+            self.status_callback,
+            10,
+        )
 
         self.get_logger().info("RAG node initialized.")
         self.robot_context = None
+        self.pending_request_id = None
+        self.command_status = None
+        self.command_status_received = Event()
+        self.navigation_requests = set()
 
     def publish_command(self, command):
+        if command not in TOUR_COMMANDS:
+            self.get_logger().warning(f"Unknown command intent: {command}")
+            return
+        self.pending_request_id = str(uuid.uuid4())
+        self.command_status = None
+        self.command_status_received.clear()
+        if command != "stop":
+            self.navigation_requests.add(self.pending_request_id)
         msg = String()
-        msg.data = command
+        msg.data = json.dumps({
+            "command": TOUR_COMMANDS[command],
+            "request_id": self.pending_request_id,
+        })
         self.command_publisher.publish(msg)
+        return self.pending_request_id
+
+    def status_callback(self, msg):
+        try:
+            status = json.loads(msg.data)
+        except (json.JSONDecodeError, TypeError):
+            return
+        if not isinstance(status, dict):
+            return
+        if (self.pending_request_id is not None
+                and status.get("request_id") == self.pending_request_id):
+            self.command_status = status
+            self.command_status_received.set()
+        request_id = status.get("request_id")
+        if isinstance(request_id, str) and request_id in self.navigation_requests:
+            if status.get("error"):
+                self.navigation_requests.discard(request_id)
+            elif (status.get("state") in ("arrived", "tour_complete")
+                  and isinstance(status.get("destination"), str) and status["destination"]):
+                destination = status["destination"]
+                name = DESTINATION_NAMES.get(destination, destination.replace("_", " "))
+                print(f"Arrived at {name}", flush=True)
+                self.navigation_requests.discard(request_id)
+
+    def wait_for_command_status(self, command, timeout=10.0):
+        self.command_status_received.wait(timeout)
+        status = self.command_status
+        self.pending_request_id = None
+        if status is None:
+            print("No response from the tour coordinator. Check pjstatus before retrying.",
+                  flush=True)
+        elif status.get("error"):
+            print(f"Error: {status['error']}", flush=True)
+        elif (command in ("start_tour", "continue_tour")
+              and status.get("state") == "navigating" and status.get("destination")):
+            destination = status["destination"]
+            print(f"Closest POI is: {destination}, navigating to {destination}", flush=True)
+        elif status.get("state") not in ("arrived", "tour_complete"):
+            print("Command received by the tour coordinator.", flush=True)
 
     def context_callback(self, msg):
         try:
@@ -50,6 +128,10 @@ class RAGNode(Node):
 def main(args=None):
     rclpy.init(args=args)
     node = RAGNode()
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
+    spin_thread = Thread(target=executor.spin, daemon=True)
+    spin_thread.start()
 
     try:
         retriever = SemanticRetriever(k=3)
@@ -80,9 +162,6 @@ def main(args=None):
                 "maybe_question",
                 "negated_request"
             ):
-
-                 # Process the latest available robot context
-                rclpy.spin_once(node, timeout_sec=0.1)
 
                 results = retriever.retrieve_context(question)
 
@@ -118,12 +197,15 @@ def main(args=None):
                 print(f"Similarity: {results['score']:.4f}")
 
                 # Publish command through ROS
-                node.publish_command(command)
+                if node.publish_command(command):
+                    node.wait_for_command_status(command)
 
     except KeyboardInterrupt:
         pass
 
     finally:
+        executor.shutdown()
+        spin_thread.join()
         node.destroy_node()
 
         if rclpy.ok():

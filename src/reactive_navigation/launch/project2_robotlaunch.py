@@ -144,6 +144,7 @@ def generate_launch_description():
                                 'nav2_controller::PositionGoalChecker',
                             ('controller_server.ros__parameters.general_goal_checker.'
                              'xy_goal_tolerance'): LaunchConfiguration('goal_xy_tolerance'),
+                            'controller_server.ros__parameters.FollowPath.vx_min': '0.0',
                         },
                         convert_types=True,
                     ),

@@ -4,7 +4,7 @@
 
 **ROS Version:** ROS 2 Jazzy
 
-**Workspace:** `~/cvmap_ws/Intelligent_Robotics_Project1`
+**Workspace:** `~/Major_Project_Branch`
 
 ---
 
@@ -15,9 +15,9 @@
 Only rebuild when you change package code or launch files:
 
 ```bash
-cd ~/cvmap_ws/Intelligent_Robotics_Project1
+cd ~/Major_Project_Branch
 source /opt/ros/jazzy/setup.bash
-colcon build --symlink-install --packages-select reactive_navigation computer_vision
+colcon build --symlink-install --packages-select reactive_navigation computer_vision nlp_pckg
 source install/setup.bash
 ```
 
@@ -31,7 +31,38 @@ workspace overlay or previously defined shortcut.
 Add this line to `~/.bashrc` (or run it in each terminal) to enable `pjmap`, `pjtour`, `pjcontinue`, `pjgo`, `pjcancel`, `pjstatus`, `pjteleop`, and `pjwaypoint`:
 
 ```bash
-source "$HOME/cvmap_ws/Intelligent_Robotics_Project1/setup_project.bash"
+source "$HOME/Major_Project_Branch/setup_project.bash"
+```
+
+### NLP Environment
+
+The chat node requires the Python packages `sentence-transformers`, `numpy`, and
+`ollama`, plus a running Ollama service with the `llama3.2:3b` model available.
+For example, in the workspace:
+
+```bash
+python3 -m venv --system-site-packages src/nlp_pckg/.venv
+source src/nlp_pckg/.venv/bin/activate
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+python -m pip install 'numpy<2' sentence-transformers ollama
+python -m pip install --upgrade filelock
+export PYTHONPATH="$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')${PYTHONPATH:+:$PYTHONPATH}"
+```
+
+Activate the environment and export `PYTHONPATH` in each terminal that runs
+`pjmap`. On an x86-64 workstation without administrator access, install Ollama
+under your home directory (requires `curl`, `tar`, and `zstd`):
+
+```bash
+mkdir -p "$HOME/ollama"
+curl -fL https://ollama.com/download/ollama-linux-amd64.tar.zst | tar --zstd -xf - -C "$HOME/ollama"
+```
+
+Start `"$HOME/ollama/bin/ollama" serve` in another terminal. With the service
+running, download the model once:
+
+```bash
+"$HOME/ollama/bin/ollama" pull llama3.2:3b
 ```
 
 ### Computer Vision Python Environment (Only needed for YOLO/CV)
@@ -44,7 +75,7 @@ Remember to call the following when launching after sourcing in terminal:
 export PYTHONPATH="$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])'):$PYTHONPATH"
 Makes ros not use system libraries and actually uses what we have here.
 ```bash
-cd ~/cvmap_ws/Intelligent_Robotics_Project1
+cd ~/Major_Project_Branch
 python3 -m venv --system-site-packages .venv
 .venv/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0' 'torchvision==0.29.2'
 .venv/bin/python -m pip install 'numpy<2' 'ultralytics==8.4.230'
@@ -60,7 +91,7 @@ In a fresh desktop terminal, run `robot-setup.sh`, select the robot, and run
 the commands it prints. Then source the current shortcuts and launch:
 
 ```bash
-source "$HOME/cvmap_ws/Intelligent_Robotics_Project1/setup_project.bash"
+source "$HOME/Major_Project_Branch/setup_project.bash"
 type pjmap
 pjmap
 ```
@@ -68,6 +99,10 @@ pjmap
 `type pjmap` should show the function from `setup_project.bash`, including
 `reactive:=false`. Source the script again in any terminal that was open
 before it was updated; sourcing does not replace a launch already running.
+`pjmap` starts the ROS launch in the background and opens the chat prompt in
+this terminal. ROS output is written to `log/pjmap_latest.log`. Type `quit` or
+press Ctrl-C to stop the chat and launch. Use `pjmap --no-nlp` for the original
+foreground ROS launch without chat.
 
 - **Default behavior:** Starts idle (no autonomous wandering). Bumper stops, `pjteleop`, and Nav2 goals remain active.
 - **Opt-in roaming:** `pjmap reactive:=true`
@@ -79,6 +114,11 @@ Next step in RViz:
 1. Undock the robot.
 2. Click **2D Pose Estimate** and place the robot at its real position/heading on the map.
 3. Confirm laser scans align with the map before sending goals.
+
+Wait for localization and Nav2 to become active before asking for a tour. The
+chat reports the closest POI after the coordinator accepts a tour command, or
+an error if localization or navigation is not ready. An error does not start a
+tour; resolve it and ask again.
 
 The robot should remain stopped after the pose estimate until a tour, Nav2, or
 teleop command is sent. If it moves unexpectedly, stop it safely and stop the
@@ -149,10 +189,12 @@ Nav2 uses position-only arrival checking: the default tolerance is 0.40 m from
 the planned path endpoint, regardless of the saved heading. This applies to
 all Nav2 goals using the default goal checker, including RViz goals. To adjust
 it, restart the launch with, for example, `pjmap goal_xy_tolerance:=0.55`.
-The saved waypoint headings are retained, and Nav2 may still turn or back up
-while following a path. Nav2's planner can choose a reachable path endpoint
+The saved waypoint headings are retained. The MPPI path controller is configured
+for forward-only motion to avoid the Create 3 backup limit, but Nav2 recovery
+behaviors can still request a backup. Nav2's planner can choose a reachable path endpoint
 up to its configured tolerance from the requested POI, so the final position
-can be farther than 0.40 m from that POI. Collision protection is unchanged.
+can be farther than 0.40 m from that POI. Collision protection and the Create 3
+backup safety limit remain enabled.
 
 These commands keep Terminal 2 occupied while the robot navigates. To cancel,
 run `pjcancel` in another robot-configured terminal and confirm the result.
@@ -184,7 +226,7 @@ In any terminal running the YOLO detector, run `robot-setup.sh` and expose `.ven
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-cd ~/cvmap_ws/Intelligent_Robotics_Project1
+cd ~/Major_Project_Branch
 source install/setup.bash
 source .venv/bin/activate
 export PYTHONPATH="$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])'):$PYTHONPATH"
@@ -194,7 +236,7 @@ export PYTHONPATH="$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["
 
 ```bash
 source setup_local_nav2.bash
-ros2 launch computer_vision cvmap_robot.launch.py map:=$HOME/cvmap_ws/Intelligent_Robotics_Project1/my_map.yaml
+ros2 launch computer_vision cvmap_robot.launch.py map:=$HOME/Major_Project_Branch/my_map.yaml
 ```
 
 **Standalone CV only** (while `pjmap` is running in Terminal 1):
@@ -232,7 +274,7 @@ ros2 launch reactive_navigation project2_robotlaunch.py
 Drive/explore, then save the map in another terminal:
 
 ```bash
-ros2 run nav2_map_server map_saver_cli -f ~/cvmap_ws/Intelligent_Robotics_Project1/my_map
+ros2 run nav2_map_server map_saver_cli -f ~/Major_Project_Branch/my_map
 ```
 
 ## 5. NLP Team Interface (ROS 2 Topics)
@@ -247,6 +289,10 @@ Reliable, volatile, depth 10:
 - `continue tour` — advances to the closest remaining unvisited POI.
 - `go <POI name>` (or `go to <POI name>`) — direct single-POI navigation.
 - `cancel` — cancels the active coordinator goal.
+
+A `go <POI name>` command during a coordinator goal cancels that goal and starts
+the detour after cancellation. An interrupted tour stop stays in the remaining
+list; use `continue tour` after the detour to resume.
 
 Plain-text commands remain supported. A client may instead publish JSON such as
 `{"command":"give tour","request_id":"unique-id"}`; the response and later
@@ -284,6 +330,38 @@ Reliable, transient-local, depth 10; republished every 1s:
 ## 6. Quick Troubleshooting
 
 **Robot topics missing (`/scan`, `/tf`, `/odom`):** SSH into the robot (`ssh student@<robotname>.cs.nor.ou.edu`, password student), check `ros2 topic list`, and run `turtlebot4-daemon-restart` (or `ros2 launch turtlebot4_bringup robot.launch.py` if still missing).
+
+**Saved map is blank in RViz:** Check `log/pjmap_latest.log` for repeated
+`Waiting for service map_server/get_state` messages. They indicate that
+localization startup is waiting for ROS service discovery; RViz cannot display
+the saved map until the map server activates. In a terminal configured for the
+same robot, check `ros2 lifecycle get /map_server` and look for duplicate
+`robot_brain` or `tour_coordinator` nodes. Stop any active goal and make the
+robot safe before stopping stale launches. Do not send navigation goals until
+the map is visible, the map server is active, and localization is ready.
+
+**Tour pauses or stutters after selecting the next POI:** Nav2 previously
+commanded reverse motion until the Create 3 reached its backup limit. The base
+then stopped moving while Nav2 repeatedly reported `Failed to make progress`
+and attempted recovery; the robot could reverse again after moving forward.
+During a supervised test, check for `type: 0` (`BACKUP_LIMIT`) in new hazard
+messages:
+
+```bash
+ros2 topic echo /hazard_detection --qos-durability volatile
+```
+
+The saved-map launch now sets MPPI `FollowPath.vx_min` to `0.0` so normal path
+following does not command reverse. Rebuild and restart `pjmap`, then verify:
+
+```bash
+ros2 param get /controller_server FollowPath.vx_min
+```
+
+The value should be `0.0`. Nav2 recovery behaviors may still request a backup,
+and other hazards or navigation failures can also stop the robot. Keep the
+Create 3 backup limit and collision protection enabled, and cancel a stuck goal
+with `pjcancel` before taking manual control.
 
 **Check Nav2 & Localization health:**
 
