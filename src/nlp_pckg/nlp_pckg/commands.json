@@ -1,0 +1,128 @@
+[
+    {
+        "id": "navigate_library",
+        "examples": [
+            "Take me to the library",
+            "Guide me to the library",
+            "Can you show me to the library?",
+            "Help me find the Youngblood library?",
+            "I want to visit the library"
+        ]
+    },
+    {
+        "id": "navigate_lounge",
+        "examples": [
+            "Take me to the student lounge",
+            "Guide me to the study area",
+            "Can you take me to the Conoco place?",
+            "Assist me in finding the ConocoPhilips student lounge?",
+            "Can you take me to the lounge?"
+        ]
+    },
+    {
+        "id": "navigate_bathroom",
+        "examples": [
+            "Take me to the toilet",
+            "Guide me to the bathroom",
+            "Can you take me to the latrine?",
+            "Assist me in finding the restroom?",
+            "Can you take me to the bathroom?"
+        ]
+    },
+    {
+        "id": "navigate_hougen",
+        "examples": [
+            "Take me to the Dr. Hougen's office",
+            "Guide me to the office of Dean Hougen",
+            "Can you take me to the Hougen office place?",
+            "Assist me in finding Dr. Hougen's office?",
+            "Can you take me to Dr. Hougen's office?"
+        ]
+    },
+    {
+        "id": "start_tour",
+        "examples": [
+            "Give me a tour",
+            "Show me around the building",
+            "I would like a guided tour"
+        ]
+    },
+    {
+        "id": "stop",
+        "examples": [
+            "Stop moving",
+            "Stop the tour",
+            "Cancel navigation",
+            "stop at once!",
+            "STOP",
+            "end movement"
+
+        ]
+    },
+    {
+    "id": "question",
+    "examples": [
+        "Who is Dr. Hougen?",
+        "Where is the library?",
+        "What is the library used for?",
+        "Where are the bathrooms and restrooms and latrines?",
+        "What is in the student lounge?",
+        "Where is the student lounge",
+        "How fast can you move?",
+        "What do you see?",
+        "Tell me about this building",
+        "What is Dr. Hougen's research?",
+        "Why is the moon round?",
+        "How fast can you go?",
+        "What kind of camera do you have?",
+        "How big is the building",
+        "Why is the building here",
+        "Why and how are there bathrooms for what purpose",
+        "For what purpose are office hours",
+        "Dialectic inquiring what of it?",
+        "Why are you moving?",
+        "How are you moving?",
+        "When do you stop",
+        "how do you stop",
+        "How do you get to the bathroom",
+        "Where is Dr. Hougen's office?",
+        "When is Dr. Hougen's office?",
+        "How is Dr. Hougen's office",
+        "Who what where when how why?.",
+        "Who killed roger rabbit?",
+        "Who stopped the train? Who stop robot? Why stop robot?",
+        "Who is conoco philips? What is conoco? What is philips? Why is conocophillips?",
+        "What are you? Are you a robot? Are you a tour guide? Are you a bot guide",
+        "Is this the lounge? Is this the place? Is the location of interest?",
+        "Do you like touring?",
+        "How is the tour?",
+        "is this the tour",
+        "Do you know where it is?",
+        "Do you know"
+
+        ]
+    },
+    {
+    "id": "negated_request",
+    "examples": [
+        "Do not take me to the library",
+        "Don't guide me to the student lounge",
+        "I don't want to visit the bathroom",
+        "I do not want to go to Dr. Hougen's office",
+        "I don't want a tour",
+        "Please don't take me anywhere",
+        "I'd rather not visit the library",
+        "There is no need to show me around",
+        "I am not asking you to take me there",
+        "You don't need to guide me",
+        "I have no interest in visiting the lounge",
+        "Don't start the tour",
+        "I don't need help finding the restroom",
+        "I am not interested in a guided tour",
+        "Do not take me to the bathroom",
+        "Do not take me to the conoco place",
+        "Do not take me to Dr. Hougen's office",
+        "Do not take me to another place."
+    ]
+    }
+]
