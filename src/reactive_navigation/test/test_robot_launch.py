@@ -113,6 +113,10 @@ def test_nav2_uses_distinct_collision_filtered_output(robot_launch, tmp_path, to
                 'xy_goal_tolerance': 0.25,
                 'yaw_goal_tolerance': 0.25,
             },
+            'FollowPath': {
+                'plugin': 'nav2_mppi_controller::MPPIController',
+                'vx_min': -0.35,
+            },
         }},
     }))
     context = launch_context(robot_launch, params_file=str(params_file),
@@ -135,6 +139,7 @@ def test_nav2_uses_distinct_collision_filtered_output(robot_launch, tmp_path, to
         assert checker['plugin'] == 'nav2_controller::PositionGoalChecker'
         assert checker['xy_goal_tolerance'] == float(tolerance)
         assert checker['yaw_goal_tolerance'] == 0.25
+        assert config['controller_server']['ros__parameters']['FollowPath']['vx_min'] == 0.0
     finally:
         rewritten_path.unlink()
 
