@@ -42,7 +42,7 @@ class ContextManager(Node):
                 self.landmark_frame = data.get('frame_id', 'map')
                 
                 self.get_logger().info(
-                    f"Loaded {len(self.landmarks)} landmarks"
+                    f"Loaded {len(self.landmarks)}"
                 )
             except(OSError, yaml.YAMLError, AttributeError) as error:
                 self.get_logger().warning(
@@ -88,8 +88,7 @@ class ContextManager(Node):
 
         context = {
             "robot_pose": self.robot_pose,
-            "landmarks": self.landmarks,
-            "landmark_frame": self.landmark_frame,
+            "closest_landmark": self.get_closest_landmark(),
             "objects": [],
             "object_count": len(detections),
             "summary": ""
@@ -140,6 +139,13 @@ class ContextManager(Node):
 
         else:
             context["summary"] = "No objects currently detected."
+            
+        closest = context["closest_landmark"]
+        if closest is not None:
+            context["summary"] += (
+                f" The robot is closest to {closest['name']}, "
+                f"approximately {closest['distance']} meters away."
+            )
 
         # Publish interpreted context
         output = String()
@@ -182,6 +188,43 @@ class ContextManager(Node):
             }
         except TransformException:
             self.robot_pose = None
+            
+    def get_closest_landmark(self):
+
+        # Make sure robot position and landmarks are available
+        if self.robot_pose is None or not self.landmarks:
+            return None
+
+        closest_landmark = None
+        minimum_distance = float('inf')
+
+        robot_x = self.robot_pose["x"]
+        robot_y = self.robot_pose["y"]
+
+        for name, landmark in self.landmarks.items():
+
+            landmark_x = landmark["x"]
+            landmark_y = landmark["y"]
+
+            # Calculates straight line distance
+            distance = math.sqrt(
+                (landmark_x - robot_x)**2 +
+                (landmark_y - robot_y)**2
+            )
+
+            if distance < minimum_distance:
+
+                minimum_distance = distance
+
+                closest_landmark = {
+                    "name": name,
+                    "x": landmark_x,
+                    "y": landmark_y,
+                    "distance": round(distance, 2),
+                "frame": self.landmark_frame
+                }
+
+        return closest_landmark
 
 def main(args=None):
     rclpy.init(args=args)
