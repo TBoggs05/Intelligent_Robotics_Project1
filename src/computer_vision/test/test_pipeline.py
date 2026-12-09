@@ -1,13 +1,14 @@
 import importlib
 import json
 import time
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 import rclpy
 from cv_bridge import CvBridge
 from geometry_msgs.msg import TransformStamped
-from rclpy.executors import SingleThreadedExecutor
+from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
@@ -16,6 +17,20 @@ from std_msgs.msg import String
 pytest.importorskip('ultralytics')
 ContextManager = importlib.import_module('computer_vision.context_manager').ContextManager
 ObjectDetection = importlib.import_module('computer_vision.object_detection').ObjectDetection
+
+
+@pytest.mark.parametrize('shutdown_exception', [KeyboardInterrupt, ExternalShutdownException])
+def test_context_manager_shutdown_is_idempotent(monkeypatch, shutdown_exception):
+    module = importlib.import_module('computer_vision.context_manager')
+    node = Mock()
+    monkeypatch.setattr(module, 'ContextManager', Mock(return_value=node))
+    monkeypatch.setattr(module.rclpy, 'init', Mock())
+    monkeypatch.setattr(module.rclpy, 'spin', Mock(side_effect=shutdown_exception))
+    shutdown = Mock()
+    monkeypatch.setattr(module.rclpy, 'try_shutdown', shutdown)
+    module.main()
+    node.destroy_node.assert_called_once()
+    shutdown.assert_called_once()
 
 
 def test_camera_to_context_with_map_pose(monkeypatch):

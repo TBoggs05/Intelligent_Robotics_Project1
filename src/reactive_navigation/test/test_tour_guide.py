@@ -50,6 +50,18 @@ def test_waypoint_round_trip(map_path):
     assert store.path == map_path.with_suffix('.waypoints.yaml')
 
 
+def test_waypoint_map_reference_survives_workspace_move(map_path, tmp_path):
+    store = WaypointStore(map_path)
+    store.save('entrance', {'x': 1.0, 'y': 2.0, 'yaw': 0.0})
+    assert yaml.safe_load(store.path.read_text())['map'] == map_path.name
+    new_workspace = tmp_path / 'new workspace'
+    new_workspace.mkdir()
+    new_map = new_workspace / map_path.name
+    new_map.write_text(map_path.read_text())
+    new_map.with_suffix('.waypoints.yaml').write_text(store.path.read_text())
+    assert WaypointStore(new_map).get('entrance') == {'x': 1.0, 'y': 2.0, 'yaw': 0.0}
+
+
 def test_waypoint_overwrite_requires_permission(map_path):
     """Prevent accidental replacement of a previously recorded location."""
     store = WaypointStore(map_path)
@@ -76,11 +88,12 @@ def test_invalid_waypoint_pose(map_path, pose):
     assert not store.path.exists()
 
 
-def test_wrong_map_is_rejected(map_path):
+@pytest.mark.parametrize('recorded_map', ['/another/map.yaml', 'other_map.yaml', None])
+def test_wrong_map_is_rejected(map_path, recorded_map):
     """Do not silently use locations recorded in a different map frame."""
     store = WaypointStore(map_path)
     store.path.write_text(yaml.safe_dump({
-        'map': '/another/map.yaml', 'frame_id': 'map', 'locations': {},
+        'map': recorded_map, 'frame_id': 'map', 'locations': {},
     }))
     with pytest.raises(ValueError, match='different map'):
         WaypointStore(map_path)

@@ -36,7 +36,8 @@
             "Guide me to the office of Dean Hougen",
             "Can you take me to the Hougen office place?",
             "Assist me in finding Dr. Hougen's office?",
-            "Can you take me to Dr. Hougen's office?"
+            "Can you take me to Dr. Hougen's office?",
+            "Take me to dr hougens office"
         ]
     },
     {
@@ -59,7 +60,8 @@
             "continue the tour",
             "hey let's continue the tour",
             "resume tour",
-            "next stop"
+            "next stop",
+            "lets go to the next stop"
         ]
     },
     {

@@ -13,16 +13,19 @@ def build_prompt(question: str, robot_context: dict, retrieved_context: list[dic
     prompt = f"""
 f"CURRENT DATE: {current_date}"
 
-RECENT CONVERSATION (UP TO LAST 5 QUESTIONS)
+CONVERSATION HISTORY (HISTORICAL, NOT PRESENT INFORMATINO)
 {memory}
-
-CURRENT ROBOT CONTEXT:
-{robot_context}
 
 RETRIEVED GENERAL CONTEXT:
 {retrieved_context}
 
+CURRENT ROBOT CONTEXT (LATEST SENSOR OBSERVATIONS):
+{robot_context}
+
+
 USER QUESTION:
 {question}
+
+Answer user questions about location, surroundings, and state using latest sensor observations, NOT historical conversation or general context.
 """
     return prompt

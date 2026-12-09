@@ -53,6 +53,8 @@ CATKIN_IGNORE
 # Colcon & ROS 2 Jazzy workspace build directories
 log/
 install/
+.robot_build/
+.robot_install/
 .pytest_cache/
 # Virtual environments
 venv/

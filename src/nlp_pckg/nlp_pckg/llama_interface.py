@@ -1,6 +1,7 @@
 import ollama 
 
 MODEL_NAME = "llama3.2:3b"
+client = ollama.Client(host="http://10.194.16.33:11434")
 system_instructions = """
 ROLE:
 You are a tour guide robot at Sarkeys Energy Center (SEC)
@@ -16,6 +17,7 @@ RULES:
   three sentences or fewer unless more detail is requested.
 - Do not offer actions beyond the robot's capabilities.
 - Sensor observations may be inaccurate.
+- Ignore history for position data
 
 LOCATION AND SENSOR CONTEXT:
 - Robot localization describes YOUR location, not the
@@ -68,7 +70,7 @@ def generate_response(prompt: str) -> str:
     '''
     print(f"Prompt characters: {len(prompt+system_instructions)}")
     print(f"Approximate tokens: {len(prompt+system_instructions) // 4}")
-    stream = ollama.chat(
+    stream = client.chat(
         model="llama3.2:3b",
         messages=[
               {

@@ -42,6 +42,8 @@ def nlp_node(monkeypatch):
     monkeypatch.setattr(Node, 'create_subscription', Mock())
     monkeypatch.setattr(Node, 'get_logger', Mock(return_value=Mock()))
     node = module.RAGNode()
+    publisher.get_subscription_count.return_value = 1
+    node.status_subscriber.get_publisher_count.return_value = 1
     create_publisher.assert_called_once_with(String, '/tour/command', 10)
     return node, publisher
 
@@ -67,6 +69,29 @@ def test_unknown_intent_is_not_published(nlp_node):
     node, publisher = nlp_node
     node.publish_command('unknown')
     publisher.publish.assert_not_called()
+
+
+def test_tour_command_waits_for_discovery(nlp_node, monkeypatch):
+    node, publisher = nlp_node
+    monkeypatch.setattr(rclpy, 'ok', lambda: True)
+    publisher.get_subscription_count.side_effect = [0, 1, 1]
+    assert node.publish_command('start_tour', discovery_timeout=1.0)
+    publisher.publish.assert_called_once()
+
+
+def test_tour_command_is_not_sent_without_coordinator(nlp_node, capsys):
+    node, publisher = nlp_node
+    publisher.get_subscription_count.return_value = 0
+    assert node.publish_command('start_tour', discovery_timeout=0) is None
+    publisher.publish.assert_not_called()
+    assert 'command was not sent' in capsys.readouterr().out
+
+
+def test_stop_does_not_wait_for_status_discovery(nlp_node):
+    node, publisher = nlp_node
+    node.status_subscriber.get_publisher_count.return_value = 0
+    assert node.publish_command('stop', discovery_timeout=0)
+    assert json.loads(publisher.publish.call_args.args[0].data)['command'] == 'cancel'
 
 
 def test_tour_examples_include_reported_phrases_and_negations():
@@ -187,6 +212,7 @@ def test_arrival_is_processed_while_main_thread_waits(monkeypatch, capsys):
     node = module.RAGNode()
     coordinator = Node('mock_tour_status')
     publisher = coordinator.create_publisher(String, '/tour/status', 10)
+    coordinator.create_subscription(String, '/tour/command', lambda message: None, 10)
     executor = SingleThreadedExecutor()
     executor.add_node(node)
     spin_thread = Thread(target=executor.spin, daemon=True)

@@ -36,7 +36,13 @@ class WaypointStore:
                 document = yaml.safe_load(stream)
             if not isinstance(document, dict) or document.get('frame_id') != 'map':
                 raise ValueError(f'Invalid waypoint file: {self.path}')
-            if document.get('map') != str(self.map_path):
+            recorded_map = document.get('map')
+            if not isinstance(recorded_map, str) or not recorded_map:
+                raise ValueError('Waypoint file belongs to a different map.')
+            recorded_map = Path(recorded_map).expanduser()
+            if not recorded_map.is_absolute():
+                recorded_map = self.path.parent / recorded_map
+            if recorded_map.resolve() != self.map_path:
                 raise ValueError('Waypoint file belongs to a different map.')
             locations = document.get('locations')
             if not isinstance(locations, dict):
@@ -71,7 +77,7 @@ class WaypointStore:
         locations = dict(self.locations)
         locations[name] = self._validate_pose(pose)
         document = {
-            'map': str(self.map_path),
+            'map': self.map_path.name,
             'frame_id': 'map',
             'locations': locations,
         }

@@ -8,6 +8,7 @@ from nlp_pckg.command_router import CommandRouter
 import json
 from pathlib import Path
 from threading import Event, Thread
+import time
 import uuid
 # ROS imports
 import rclpy
@@ -63,9 +64,21 @@ class RAGNode(Node):
         self.command_status_received = Event()
         self.navigation_requests = set()
 
-    def publish_command(self, command):
+    def publish_command(self, command, discovery_timeout=10.0):
         if command not in TOUR_COMMANDS:
             self.get_logger().warning(f"Unknown command intent: {command}")
+            return
+        deadline = time.monotonic() + (0.0 if command == "stop" else discovery_timeout)
+        while (rclpy.ok() and time.monotonic() < deadline
+               and (not self.command_publisher.get_subscription_count()
+                    or not self.status_subscriber.get_publisher_count())):
+            Event().wait(0.1)
+        if not self.command_publisher.get_subscription_count():
+            print("Tour coordinator unavailable; command was not sent. "
+                  "Use the robot's physical safety controls if needed.", flush=True)
+            return
+        if command != "stop" and not self.status_subscriber.get_publisher_count():
+            print("Tour coordinator status unavailable; command was not sent.", flush=True)
             return
         self.pending_request_id = str(uuid.uuid4())
         self.command_status = None
@@ -151,7 +164,7 @@ def main(args=None):
             if question == "quit":
                 break
 
-            print(question)
+            #print(question)
 
             # Determine the intent of the user request
             results = command_handler.match_command(question)[0]
